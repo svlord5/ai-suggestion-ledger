@@ -23,9 +23,8 @@
 - **Log suggestions:** tool, task type, prompt, summary, file, decision, verification methods, lines suggested and kept
 - **Bug flagging:** mark an accepted or edited suggestion as having caused a bug, with notes
 - **Search and filters:** by project, tool, task type, decision, bug status, and free text; paginated
-- **Dashboard:** acceptance, edit and rejection rates; bug rate and verification coverage per tool and task type; weekly trend
+- **Dashboard:** acceptance, edit and rejection rates; bug rate and share verified by tests, per tool and per task type; weekly trend; recently flagged bugs; scope to one project
 - **Validation and errors:** server-side validation on every write, consistent JSON error responses, clear messages in the UI
-- TODO: anything extra you add
  
 ---
  
@@ -34,10 +33,10 @@
 | Layer | Technology |
 |---|---|
 | Frontend | React 19, Vite, TypeScript, Tailwind CSS, shadcn/ui, Recharts |
-| Backend | Node.js, Express |
+| Backend | Node.js 20+, Express 5 |
 | Database | MongoDB Atlas, Mongoose |
 | Auth | JSON Web Tokens, bcryptjs |
-| Validation | express-validator |
+| Validation | express-validator (requests) + Mongoose `pre("validate")` rules (cross-field) |
 | Testing | Jest, Supertest, mongodb-memory-server |
 | AI tooling | Code0 VS Code extension |
  
@@ -84,7 +83,10 @@ client/
 |---|---|
 | ACCEPTED or EDITED with no verification method | 400 |
 | `linesKept` > `linesSuggested` | 400 |
-| Flagging a REJECTED suggestion as a bug | 409 |
+| REJECTED with `linesKept` ≠ 0 | 400 |
+| Flagging a REJECTED suggestion as a bug | 409 `BUG_ON_REJECTED` |
+| Changing a flagged suggestion to REJECTED | 409 `UNFLAG_FIRST` |
+| Duplicate email, or duplicate project name for the same user | 409 `DUPLICATE` |
 | Reading or changing another user's data | 404 |
 | Missing or invalid token | 401 |
  
@@ -107,11 +109,11 @@ client/
  
 ## 5. Setup
  
-**Prerequisites:** Node.js 20+, a MongoDB Atlas cluster (or local MongoDB)
+**Prerequisites:** Node.js 20+, a MongoDB Atlas cluster (or local MongoDB). Tests need no database: they start an in-memory MongoDB.
  
 ```bash
-git clone https://github.com/svlord5/TODO-repo-name.git
-cd TODO-repo-name
+git clone https://github.com/svlord5/ai-suggestion-ledger.git
+cd ai-suggestion-ledger
  
 # backend
 cd server
@@ -139,7 +141,7 @@ cd server && npm run seed
 cd server && npm test
 ```
  
-Demo login (after seeding): `demo@example.com` / `TODO`
+Demo login (after seeding): `demo@example.com` / `demo-password-123`
  
 ---
  
@@ -208,12 +210,21 @@ Run with `cd server && npm test`. Tests use an in-memory MongoDB, so no database
 | Test | Expected |
 |---|---|
 | Register, then login | 201 / 200 with token |
-| Login with wrong password | 401 |
+| Login with wrong password vs unknown email | Same 401 body (no account enumeration) |
+| `/me` with no, malformed, wrong-secret, expired or `alg: none` token | 401 |
+| Duplicate email (any case) | 409 |
 | Create suggestion without token | 401 |
 | Accept without verification | 400 |
-| Read another user's suggestion | 404 |
-| Flag a rejected suggestion as bug | 409 |
-| Stats on seeded data | Correct acceptance and bug rates |
+| PATCH a rejected suggestion to accepted without methods | 400 (PATCH loads + saves, so model rules run) |
+| Lines kept > suggested, or decimal lines | 400 |
+| `owner` / `causedBug` in the request body | Ignored (allowlisted fields only) |
+| Create in someone else's project, or read their suggestion | 404 |
+| Malformed id | 404, not 500 |
+| `?tool[$ne]=x` | Ignored, never reaches MongoDB as an operator |
+| Flag a rejected suggestion / reject a flagged one | 409 |
+| Flag twice / unflag | Keeps first flag time / clears notes and date |
+| Delete a project | Its suggestions are deleted too |
+| Stats with another user's data present | Only the caller's data; bug rate over accepted + edited |
  
 TODO: test count and result, e.g. "14 tests, all passing"
  
@@ -241,6 +252,8 @@ TODO: test count and result, e.g. "14 tests, all passing"
 ## Credits
  
 The UI design system (layout, panels, tags, chart styling) is reused from my own earlier project and adapted for this app. All application code was written for this assessment.
+
+Besides Code0, I also used Claude Code during development. The Code0 section above lists only the tasks done with Code0.
  
 **Author:** Suraj Vishwanath · [surajv5.in](https://surajv5.in) · [GitHub](https://github.com/svlord5)
  

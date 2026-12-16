@@ -1,24 +1,34 @@
-/**
- * Times are stored as local site time (no offset) and the site is in India, so every
- * timestamp is shown as IST. One place to change if a site uses another zone.
- */
-export const TZ = "IST"
+// The API returns UTC ISO strings. Intl formats them in the browser's own time zone.
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const dateTime = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+const dateOnly = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" })
+// Weekly buckets are cut in Asia/Kolkata on the server, so label them in the same zone.
+const weekLabel = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })
 
-/** "00:01" */
-export function hhmm(iso: string): string {
-  return iso.slice(11, 16)
-}
+/** "17 Dec 2026, 09:30" */
+export const full = (iso: string) => dateTime.format(new Date(iso))
 
-/** "00:01:00" */
-export function hhmmss(iso: string): string {
-  return iso.slice(11, 19)
-}
+/** "17 Dec 2026" */
+export const day = (iso: string) => dateOnly.format(new Date(iso))
 
-/** "1 Dec 2026, 00:01:00 IST" (for tooltips). */
-export function full(iso: string): string {
-  const [d, t = ""] = iso.split("T")
-  const [y, m, day] = d.split("-")
-  return `${Number(day)} ${MONTHS[Number(m) - 1]} ${y}, ${t.slice(0, 8)} ${TZ}`
+/** "15 Dec": start of a stats week */
+export const week = (iso: string) => weekLabel.format(new Date(iso))
+
+const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 31_536_000],
+  ["month", 2_592_000],
+  ["week", 604_800],
+  ["day", 86_400],
+  ["hour", 3_600],
+  ["minute", 60],
+]
+
+/** "3 days ago" */
+export function ago(iso: string): string {
+  const seconds = (new Date(iso).getTime() - Date.now()) / 1000
+  for (const [unit, size] of STEPS) {
+    if (Math.abs(seconds) >= size) return rtf.format(Math.round(seconds / size), unit)
+  }
+  return "just now"
 }

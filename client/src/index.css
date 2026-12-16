@@ -135,11 +135,3 @@
     @apply font-sans;
     }
 }
-/* Map: calm the OSM base map so the data reads first; invert it in dark mode. */
-.map-quiet .leaflet-tile-pane { filter: grayscale(1) contrast(0.85) brightness(1.05); }
-.map-dark .leaflet-tile-pane { filter: grayscale(1) invert(1) contrast(0.8) brightness(0.85); }
-.leaflet-container { background: var(--muted); font: inherit; }
-.leaflet-control-attribution { font-size: 10px; background: color-mix(in oklab, var(--background) 80%, transparent) !important; color: var(--muted-foreground); }
-.leaflet-control-attribution a { color: inherit; }
-/* Keep Leaflet z-indexes inside the map so dialogs cover it. */
-.map-quiet { isolation: isolate; }

@@ -1,131 +1,155 @@
-import { BellIcon, DatabaseIcon, FileTextIcon, LayoutGridIcon, MessageSquareTextIcon, ScrollTextIcon, type LucideIcon } from "lucide-react"
-import { ChevronDownIcon } from "lucide-react"
-import { Fragment, useCallback, useEffect, useState } from "react"
+import { FolderGit2Icon, LayoutGridIcon, ListChecksIcon, LogOutIcon, PlusIcon, type LucideIcon } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
 
-import { ActivityChart } from "@/components/activity-chart"
-import { Assistant } from "@/components/assistant"
-import { FrameIndex } from "@/components/frame-index"
-import { IncidentSheet, IncidentsTable, LatestIncidents } from "@/components/incidents"
-import { Logs } from "@/components/logs"
-import { MapPanel } from "@/components/map-panel"
-import { NewRunDialog } from "@/components/new-run-dialog"
-import { PageHeader, Panel } from "@/components/panel"
+import { PageHeader } from "@/components/panel"
+import { SuggestionDialog } from "@/components/suggestion-dialog"
+import { SuggestionSheet } from "@/components/suggestion-sheet"
 import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { api, type Alert, type FrameRow, type LogLine, type MapData, type Overview, type RunStatus } from "@/lib/api"
-import { full, hhmm, TZ } from "@/lib/time"
+import { AuthProvider, useAuth } from "@/context/auth"
+import { api, type Page, type Project, type Stats, type Suggestion, type SuggestionFilters } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { AuthPage } from "@/pages/auth-page"
+import { Dashboard } from "@/pages/dashboard"
+import { ProjectsPage } from "@/pages/projects"
+import { SuggestionsPage } from "@/pages/suggestions"
 
-type View = "overview" | "alerts" | "logs" | "index" | "agent"
+type View = "dashboard" | "suggestions" | "projects"
 
 const NAV: { group: string; items: { id: View; label: string; icon: LucideIcon }[] }[] = [
   {
-    group: "Monitoring",
+    group: "Ledger",
     items: [
-      { id: "overview", label: "Overview", icon: LayoutGridIcon },
-      { id: "alerts", label: "Alerts", icon: BellIcon },
-      { id: "logs", label: "Event log", icon: ScrollTextIcon },
+      { id: "dashboard", label: "Dashboard", icon: LayoutGridIcon },
+      { id: "suggestions", label: "Suggestions", icon: ListChecksIcon },
     ],
   },
-  {
-    group: "Investigation",
-    items: [
-      { id: "index", label: "Frame index", icon: DatabaseIcon },
-      { id: "agent", label: "Agent", icon: MessageSquareTextIcon },
-    ],
-  },
+  { group: "Setup", items: [{ id: "projects", label: "Projects", icon: FolderGit2Icon }] },
 ]
 
 const PAGES: Record<View, { title: string; description: string }> = {
-  overview: { title: "Overview", description: "Status of the current run: what was seen, where, and what needs attention." },
-  alerts: { title: "Alerts", description: "Rule violations raised during the run, most severe first. Select a row for evidence and the recommended action." },
-  logs: { title: "Event log", description: "Every object sighting with context, in the format “<object> spotted at <zone>, HH:MM”." },
-  index: { title: "Frame index", description: "Search the frame-by-frame index by time window, object or free text. Each result carries its drone telemetry." },
-  agent: { title: "Agent", description: "Ask questions about the run. The agent answers from the index and keeps context for follow-up questions." },
+  dashboard: {
+    title: "Dashboard",
+    description: "How often AI suggestions are accepted, how much they need editing, how they were verified, and how many later caused bugs.",
+  },
+  suggestions: { title: "Suggestions", description: "Every AI suggestion you've logged. Select a row to see the details, edit it, or flag it as having caused a bug." },
+  projects: { title: "Projects", description: "The codebases your suggestions belong to. Deleting a project deletes its suggestions." },
 }
 
-function useDark() {
-  const q = window.matchMedia("(prefers-color-scheme: dark)")
-  const [dark, setDark] = useState(q.matches)
-  useEffect(() => {
-    const on = (e: MediaQueryListEvent) => setDark(e.matches)
-    q.addEventListener("change", on)
-    return () => q.removeEventListener("change", on)
-  }, [q])
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark)
-  }, [dark])
-  return dark
-}
+const ALL_PROJECTS = "all"
 
-function span(first: string | null, last: string | null): string {
-  if (!first || !last) return "—"
-  const s = (new Date(last).getTime() - new Date(first).getTime()) / 1000
-  if (s >= 3600) return `${Math.round(s / 3600)} h`
-  if (s >= 60) return `${Math.round(s / 60)} min`
-  return `${Math.round(s)} s`
+/** Follows the OS light/dark setting. */
+function useSystemDark() {
+  useEffect(() => {
+    const q = window.matchMedia("(prefers-color-scheme: dark)")
+    const apply = () => document.documentElement.classList.toggle("dark", q.matches)
+    apply()
+    q.addEventListener("change", apply)
+    return () => q.removeEventListener("change", apply)
+  }, [])
 }
 
 export default function App() {
-  const dark = useDark()
-  const [view, setView] = useState<View>(() => (location.hash.slice(1) as View) in PAGES ? (location.hash.slice(1) as View) : "overview")
-  const [overview, setOverview] = useState<Overview | null>(null)
-  const [alerts, setAlerts] = useState<Alert[]>([])
-  const [frames, setFrames] = useState<FrameRow[]>([])
-  const [logs, setLogs] = useState<LogLine[]>([])
-  const [map, setMap] = useState<MapData | null>(null)
-  const [status, setStatus] = useState<RunStatus | null>(null)
-  const [open, setOpen] = useState<Alert | null>(null)
+  useSystemDark()
+  return (
+    <AuthProvider>
+      <Gate />
+    </AuthProvider>
+  )
+}
+
+/** No user: sign-in page. Checking a saved token: a blank skeleton. Otherwise: the app. */
+function Gate() {
+  const { user, loading } = useAuth()
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Skeleton className="h-8 w-48" />
+      </div>
+    )
+  }
+  return user ? <Shell /> : <AuthPage />
+}
+
+function viewFromHash(): View {
+  const v = location.hash.slice(1)
+  return v in PAGES ? (v as View) : "dashboard"
+}
+
+function Shell() {
+  const { user, logout } = useAuth()
+  const [view, setView] = useState<View>(viewFromHash)
+  const [projects, setProjects] = useState<Project[] | null>(null)
+  const [scope, setScope] = useState<string>(ALL_PROJECTS)
+  const [stats, setStats] = useState<Stats | null>(null)
+  const [filters, setFilters] = useState<SuggestionFilters>({ page: 1 })
+  const [page, setPage] = useState<Page<Suggestion> | null>(null)
+  const [listLoading, setListLoading] = useState(false)
+  const [open, setOpen] = useState<Suggestion | null>(null)
+  const [dialog, setDialog] = useState<{ suggestion: Suggestion | null } | null>(null)
   const [error, setError] = useState("")
+  const [version, setVersion] = useState(0) // bump to refetch after any write
 
   const go = (v: View) => {
     setView(v)
     history.replaceState(null, "", `#${v}`)
   }
+  const refresh = useCallback(() => setVersion((n) => n + 1), [])
+  const fail = (e: unknown) => setError((e as Error).message)
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    api.projects().then(setProjects).catch(fail)
+  }, [version])
+
+  const project = scope === ALL_PROJECTS ? undefined : scope
+  useEffect(() => {
+    api.stats(project).then(setStats).catch(fail)
+  }, [project, version])
+
+  useEffect(() => {
+    setListLoading(true)
+    api
+      .suggestions(filters)
+      .then((p) => {
+        setPage(p)
+        setError("")
+      })
+      .catch(fail)
+      .finally(() => setListLoading(false))
+  }, [filters, version])
+
+  async function openById(id: string) {
     try {
-      const [o, a, f, m, l] = await Promise.all([api.overview(), api.alerts(), api.frames(), api.map(), api.logs()])
-      setOverview(o)
-      setAlerts(a)
-      setFrames(f)
-      setMap(m)
-      setLogs(l)
-      setError("")
+      setOpen(await api.suggestion(id))
     } catch (e) {
-      setError((e as Error).message)
+      fail(e)
     }
-  }, [])
+  }
 
-  useEffect(() => {
-    load()
-    api.status().then(setStatus).catch(() => {})
-  }, [load])
-
-  useEffect(() => {
-    if (!status?.running) return
-    const id = setInterval(async () => {
-      const s = await api.status()
-      setStatus(s)
-      if (!s.running) load()
-    }, 1000)
-    return () => clearInterval(id)
-  }, [status?.running, load])
-
-  const running = !!status?.running
-  const sev = overview?.severity
-  const counts: Partial<Record<View, number>> = { alerts: alerts.length, logs: logs.length }
-  const page = PAGES[view]
-
+  const pageInfo = PAGES[view]
   const actions = (
     <div className="flex items-center gap-2">
-      <Button variant="outline" className="h-9 rounded bg-card" asChild>
-        <a href="/media/report.html" target="_blank" rel="noreferrer">
-          <FileTextIcon /> Incident report
-        </a>
-      </Button>
-      <NewRunDialog gemini={!!overview?.gemini} hosted={!!overview?.hosted} disabled={running} onStarted={() => api.status().then(setStatus)} />
+      {view === "dashboard" && projects && projects.length > 0 && (
+        <Select value={scope} onValueChange={setScope}>
+          <SelectTrigger className="h-9 w-48 bg-card" aria-label="Project">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_PROJECTS}>All projects</SelectItem>
+            {projects.map((p) => (
+              <SelectItem key={p._id} value={p._id}>
+                {p.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {view !== "projects" && (
+        <Button className="h-9" onClick={() => setDialog({ suggestion: null })}>
+          <PlusIcon /> Log suggestion
+        </Button>
+      )}
     </div>
   )
 
@@ -134,10 +158,10 @@ export default function App() {
       {/* sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r bg-sidebar md:flex">
         <div className="flex h-14 items-center gap-2.5 border-b px-4">
-          <span className="flex size-7 items-center justify-center rounded bg-primary font-mono text-[11px] font-medium text-primary-foreground">DSA</span>
+          <span className="flex size-7 items-center justify-center rounded bg-primary font-mono text-[11px] font-medium text-primary-foreground">ASL</span>
           <div className="leading-tight">
-            <p className="text-sm font-semibold">Drone Security Analyst</p>
-            <p className="text-[11px] text-muted-foreground">Security operations</p>
+            <p className="text-sm font-semibold">AI Suggestion Ledger</p>
+            <p className="text-[11px] text-muted-foreground">Trust, but verify</p>
           </div>
         </div>
         <nav className="flex-1 space-y-5 overflow-y-auto px-2 py-4">
@@ -155,135 +179,91 @@ export default function App() {
                 >
                   <it.icon className="size-4 text-muted-foreground" />
                   {it.label}
-                  {!!counts[it.id] && <span className="ml-auto font-mono text-xs text-muted-foreground">{counts[it.id]}</span>}
+                  {it.id === "suggestions" && stats && <span className="ml-auto font-mono text-xs text-muted-foreground">{stats.totals.count}</span>}
+                  {it.id === "projects" && projects && <span className="ml-auto font-mono text-xs text-muted-foreground">{projects.length}</span>}
                 </button>
               ))}
             </div>
           ))}
         </nav>
+        <div className="flex items-center gap-2 border-t px-4 py-3">
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate text-sm font-medium">{user?.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+          </div>
+          <Button variant="ghost" size="icon-sm" onClick={logout} aria-label="Sign out" title="Sign out">
+            <LogOutIcon />
+          </Button>
+        </div>
       </aside>
 
       {/* main */}
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-card px-4 sm:px-8">
           <nav className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-            <span className="hidden md:inline">Drone Security Analyst</span>
+            <span className="hidden md:inline">AI Suggestion Ledger</span>
             <span className="hidden md:inline">/</span>
-            <span className="truncate font-medium text-foreground">{page.title}</span>
+            <span className="truncate font-medium text-foreground">{pageInfo.title}</span>
           </nav>
-          <select
-            value={view}
-            onChange={(e) => go(e.target.value as View)}
-            className="ml-auto h-9 rounded border bg-card px-2 text-sm md:hidden"
-            aria-label="Page"
-          >
+          <select value={view} onChange={(e) => go(e.target.value as View)} className="ml-auto h-9 rounded border bg-card px-2 text-sm md:hidden" aria-label="Page">
             {NAV.flatMap((g) => g.items).map((it) => (
               <option key={it.id} value={it.id}>
                 {it.label}
               </option>
             ))}
           </select>
-          <div className="ml-auto hidden md:block">
-            <RunIndicator overview={overview} status={status} />
-          </div>
+          <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={logout} aria-label="Sign out">
+            <LogOutIcon />
+          </Button>
         </header>
 
         <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-8">
-          <PageHeader title={page.title} description={page.description} actions={actions} />
+          <PageHeader title={pageInfo.title} description={pageInfo.description} actions={actions} />
 
-          {running && (
-            <div className="mb-6 flex items-center gap-3 rounded border-l-4 border-l-primary bg-card px-4 py-3 text-sm shadow-[inset_0_0_0_1px_var(--border)]">
-              <span className="font-semibold">Processing {status?.title}</span>
-              <span className="text-muted-foreground">
-                {status?.frames} frames · {status?.alerts} alerts
+          {error && (
+            <div className="mb-6 flex items-start justify-between gap-3 rounded border-l-4 border-l-destructive bg-card px-4 py-3 text-sm shadow-[inset_0_0_0_1px_var(--border)]">
+              <span>
+                <span className="font-semibold text-destructive">Error</span> {error}
               </span>
-              <span className="truncate text-muted-foreground">{status?.last}</span>
-            </div>
-          )}
-          {(error || status?.error) && (
-            <div className="mb-6 rounded border-l-4 border-l-destructive bg-card px-4 py-3 text-sm shadow-[inset_0_0_0_1px_var(--border)]">
-              <span className="font-semibold text-destructive">Error</span> <span>{status?.error || error}</span>
+              <button onClick={() => setError("")} className="text-xs text-muted-foreground hover:text-foreground">
+                Dismiss
+              </button>
             </div>
           )}
 
-          {view === "overview" && (
-            <div className="space-y-6">
-              <section className="grid grid-cols-2 gap-px overflow-hidden rounded border bg-border lg:grid-cols-5">
-                <Metric label="Frames analysed" value={overview?.stats.frames} />
-                <Metric label="Time covered" text={overview ? span(overview.stats.first, overview.stats.last) : undefined} />
-                <Metric label="People tracked" value={overview?.people} />
-                <Metric label="Vehicles tracked" value={overview?.vehicles} />
-                <Metric label="Alerts" value={overview?.stats.alerts} note={sev ? `${sev.critical} critical, ${sev.high} high` : undefined} className="col-span-2 lg:col-span-1" />
-              </section>
-
-              <section className="grid gap-6 lg:grid-cols-12">
-                <MapPanel data={map} dark={dark} className="lg:col-span-8" />
-                <div className="space-y-6 lg:col-span-4">
-                  <Panel title="Summary" meta={`One sentence generated from the index · times in ${TZ}`} bodyClassName="px-4 py-4">
-                    {overview ? <p className="text-sm leading-relaxed">{overview.summary}</p> : <Skeleton className="h-16" />}
-                  </Panel>
-                  <LatestIncidents alerts={alerts} onOpen={setOpen} onViewAll={() => go("alerts")} />
-                </div>
-              </section>
-
-              <ActivityChart frames={frames} />
-            </div>
+          {view === "dashboard" && <Dashboard stats={stats} onOpen={openById} />}
+          {view === "suggestions" && (
+            <SuggestionsPage page={page} loading={listLoading} filters={filters} setFilters={setFilters} projects={projects ?? []} onOpen={setOpen} />
           )}
-
-          {view === "alerts" && <IncidentsTable alerts={alerts} onOpen={setOpen} />}
-          {view === "logs" && <Logs logs={logs} />}
-          {view === "index" && <FrameIndex version={status?.version ?? 0} />}
-          {view === "agent" && <Assistant resetKey={status?.version ?? 0} gemini={!!overview?.gemini} />}
+          {view === "projects" && <ProjectsPage projects={projects} onChanged={refresh} />}
         </main>
       </div>
 
-      <IncidentSheet alert={open} onClose={() => setOpen(null)} />
-    </div>
-  )
-}
+      <SuggestionSheet
+        suggestion={open}
+        onClose={() => setOpen(null)}
+        onEdit={(s) => setDialog({ suggestion: s })}
+        onChanged={(s) => {
+          setOpen(s)
+          refresh()
+        }}
+        onDeleted={() => {
+          setOpen(null)
+          refresh()
+        }}
+      />
 
-function RunIndicator({ overview, status }: { overview: Overview | null; status: RunStatus | null }) {
-  const src = overview?.source
-  const running = !!status?.running
-  const rows: [string, string][] = [
-    ["Source", src?.title ?? "—"],
-    ["Captioning", src?.captioner ? `${src.captioner === "sim" ? "Simulated text" : src.captioner.toUpperCase()}${src.detector ? " + YOLO tracking" : ""}` : "—"],
-    ["Frames", String(overview?.stats.frames ?? "—")],
-    ["Time span", overview?.stats.first && overview.stats.last ? `${hhmm(overview.stats.first)} – ${hhmm(overview.stats.last)} ${TZ}` : "—"],
-    ["Finished", src?.finished ? full(src.finished) : "—"],
-  ]
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button className="inline-flex h-8 items-center gap-2 rounded border bg-card px-3 text-xs hover:bg-muted">
-          <span className={cn("size-2 rounded-full", running ? "animate-pulse bg-[#f1c21b]" : "bg-[#24a148]")} />
-          <span className="text-muted-foreground">{running ? "Processing" : "Current run"}</span>
-          <span className="max-w-56 truncate font-medium">{running ? status?.title : (src?.title ?? "None")}</span>
-          <ChevronDownIcon className="size-3.5 text-muted-foreground" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 rounded p-0">
-        <p className="border-b px-4 py-2.5 text-sm font-semibold">Current run</p>
-        <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 px-4 py-3 text-xs">
-          {rows.map(([k, v]) => (
-            <Fragment key={k}>
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="break-words">{v}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function Metric({ label, value, text, note, className }: { label: string; value?: number; text?: string; note?: string; className?: string }) {
-  const shown = text ?? value
-  return (
-    <div className={cn("space-y-2 bg-card px-4 py-4", className)}>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      {shown === undefined ? <Skeleton className="h-8 w-16" /> : <p className="text-[28px] leading-none font-light tabular-nums">{shown}</p>}
-      <p className="h-4 text-xs text-muted-foreground">{note}</p>
+      <SuggestionDialog
+        open={!!dialog}
+        onOpenChange={(v) => !v && setDialog(null)}
+        suggestion={dialog?.suggestion ?? null}
+        projects={projects ?? []}
+        defaultProject={filters.project ?? project}
+        onSaved={(s) => {
+          if (dialog?.suggestion) setOpen(s)
+          refresh()
+        }}
+      />
     </div>
   )
 }

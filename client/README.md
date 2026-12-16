@@ -1,13 +1,15 @@
-# Dashboard front end
+# AI Suggestion Ledger: client
 
-The React + shadcn/ui front end for `drone-agent serve`. The built copy in `dist/` is committed, so
-running the dashboard needs no Node. You only need this folder to change the UI.
+React 19 + Vite + TypeScript + Tailwind + shadcn/ui. See the root README for the full setup.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173, API calls go to the Python server on :8000
-npm run build      # writes dist/, which drone-agent serve picks up on the next page load
+npm run dev        # http://localhost:5173; /api is proxied to the Express server on :5000
+npm run build      # type-checks and writes dist/
 ```
 
-Pages live in `src/App.tsx` and `src/components/`; the shadcn components are in
-`src/components/ui/`. Design tokens (IBM Plex, one blue accent, 4 px corners) are in `src/index.css`.
+- `src/App.tsx`: app shell (sidebar, header, hash-based views) and the auth gate
+- `src/pages/`: Dashboard, Suggestions, Projects, sign-in
+- `src/components/`: shared pieces (panels, tags, the suggestion dialog and detail sheet); `ui/` holds the shadcn primitives
+- `src/lib/api.ts`: typed fetch client that attaches the JWT and turns error responses into `ApiError`
+- `src/context/auth.tsx`: current user, sign in, sign out
