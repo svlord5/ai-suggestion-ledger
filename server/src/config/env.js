@@ -18,5 +18,7 @@ export const env = Object.freeze({
   MONGODB_URI: process.env.MONGODB_URI,
   JWT_SECRET: process.env.JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "7d",
+  // Lower in tests to keep them fast; 12 is a sensible production cost.
+  BCRYPT_ROUNDS: Number(process.env.BCRYPT_ROUNDS) || 12,
   CLIENT_ORIGIN: process.env.CLIENT_ORIGIN || "http://localhost:5173",
 });
