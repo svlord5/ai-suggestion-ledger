@@ -1,0 +1,246 @@
+# AI Suggestion Ledger
+ 
+> Track every AI coding suggestion you get, how you verified it, and whether it later caused a bug, so you know which tools and tasks you can trust AI with.
+ 
+<!-- Live demo / video link: TODO -->
+ 
+---
+ 
+## 1. Project description
+ 
+**Problem.** Developers use AI coding assistants every day, but there is no record of how often their suggestions are accepted, how much they get edited, how they were verified, or which ones caused bugs later. So a developer or team can't say which tools, or which kinds of task, the AI is actually reliable for.
+ 
+**Solution.** AI Suggestion Ledger is a MERN app where developers log AI suggestions per project, record the decision (accepted, edited or rejected) and how they verified it, flag suggestions that later caused a bug, and see acceptance, edit and bug rates per tool and per task type.
+ 
+**Core rule.** An accepted or edited suggestion must have at least one verification method (tests, manual testing, code review, docs). The app does not let you record unverified AI code.
+ 
+---
+ 
+## 2. Features
+ 
+- **Auth:** register and login with JWT; passwords hashed with bcrypt
+- **Projects:** create, rename and delete your own projects
+- **Log suggestions:** tool, task type, prompt, summary, file, decision, verification methods, lines suggested and kept
+- **Bug flagging:** mark an accepted or edited suggestion as having caused a bug, with notes
+- **Search and filters:** by project, tool, task type, decision, bug status, and free text; paginated
+- **Dashboard:** acceptance, edit and rejection rates; bug rate and verification coverage per tool and task type; weekly trend
+- **Validation and errors:** server-side validation on every write, consistent JSON error responses, clear messages in the UI
+- TODO: anything extra you add
+ 
+---
+ 
+## 3. Tech stack
+ 
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, Vite, TypeScript, Tailwind CSS, shadcn/ui, Recharts |
+| Backend | Node.js, Express |
+| Database | MongoDB Atlas, Mongoose |
+| Auth | JSON Web Tokens, bcryptjs |
+| Validation | express-validator |
+| Testing | Jest, Supertest, mongodb-memory-server |
+| AI tooling | Code0 VS Code extension |
+ 
+---
+ 
+## 4. Architecture
+ 
+```
+React (Vite)  ──/api──▶  Express  ──▶  Mongoose  ──▶  MongoDB Atlas
+   pages, components       routes → controllers → services
+   api client (JWT)        middleware: auth, validate, error
+```
+ 
+```
+server/
+  src/
+    app.js              Express app (imported by tests)
+    server.js           starts the server, connects to DB
+    config/db.js
+    models/             User, Project, Suggestion
+    routes/             auth, projects, suggestions, stats
+    controllers/
+    services/           stats.service.js (aggregation pipelines)
+    middleware/         auth.js, validate.js, error.js
+    validators/
+  tests/
+client/
+  src/
+    lib/api.ts          fetch wrapper, attaches JWT, normalises errors
+    context/            AuthContext
+    components/         Panel, PageHeader, DecisionTag, SuggestionsTable, SuggestionSheet, ...
+    pages/              Dashboard, Suggestions, Projects, Login, Register
+```
+ 
+### Data model
+ 
+- **User:** name, email (unique), passwordHash
+- **Project:** name, description, repoUrl, owner → User
+- **Suggestion:** project, owner, tool, taskType, title, prompt, summary, filePath, decision, verification `{ methods[], notes }`, linesSuggested, linesKept, causedBug, bugNotes, bugFlaggedAt, timestamps
+ 
+### Business rules
+ 
+| Rule | Response |
+|---|---|
+| ACCEPTED or EDITED with no verification method | 400 |
+| `linesKept` > `linesSuggested` | 400 |
+| Flagging a REJECTED suggestion as a bug | 409 |
+| Reading or changing another user's data | 404 |
+| Missing or invalid token | 401 |
+ 
+### API
+ 
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Create account |
+| POST | `/api/auth/login` | Get JWT |
+| GET | `/api/auth/me` | Current user |
+| GET / POST | `/api/projects` | List / create projects |
+| PATCH / DELETE | `/api/projects/:id` | Update / delete project |
+| GET | `/api/suggestions` | List with filters and pagination |
+| POST | `/api/suggestions` | Log a suggestion |
+| GET / PATCH / DELETE | `/api/suggestions/:id` | Read / update / delete |
+| PATCH | `/api/suggestions/:id/bug` | Flag or unflag as bug |
+| GET | `/api/stats` | Dashboard aggregates |
+ 
+---
+ 
+## 5. Setup
+ 
+**Prerequisites:** Node.js 20+, a MongoDB Atlas cluster (or local MongoDB)
+ 
+```bash
+git clone https://github.com/svlord5/TODO-repo-name.git
+cd TODO-repo-name
+ 
+# backend
+cd server
+cp .env.example .env      # fill in MONGODB_URI and JWT_SECRET
+npm install
+ 
+# frontend
+cd ../client
+npm install
+```
+ 
+## 6. Running the app
+ 
+```bash
+# terminal 1
+cd server && npm run dev          # http://localhost:5000
+ 
+# terminal 2
+cd client && npm run dev          # http://localhost:5173
+ 
+# optional: demo data
+cd server && npm run seed
+ 
+# tests
+cd server && npm test
+```
+ 
+Demo login (after seeding): `demo@example.com` / `TODO`
+ 
+---
+ 
+## 7. Screenshots / demo
+ 
+TODO: add screenshots under `docs/screenshots/`
+ 
+| Dashboard | Suggestions |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Suggestions](docs/screenshots/suggestions.png) |
+ 
+| Log suggestion | Suggestion detail |
+|---|---|
+| ![Log](docs/screenshots/log.png) | ![Detail](docs/screenshots/detail.png) |
+ 
+Demo video: TODO
+ 
+---
+ 
+## 8. AI development experience (Code0)
+ 
+TODO: 1–2 short paragraphs, in your own words. How you used Code0 across the project, where it was most useful, where it was wrong, and how you checked its output before keeping it.
+ 
+I also logged my own Code0 suggestions in this app while building it. The dashboard screenshot above shows real data from building this project.
+ 
+## 9. Code0 tasks
+ 
+Fill in each task while you do it, not at the end.
+ 
+### Task 1: TODO, e.g. planning the architecture and API routes
+- **What I asked:** TODO
+- **How it helped:** TODO
+- **What I verified independently:** TODO
+- **Outcome:** TODO
+ 
+### Task 2: TODO, e.g. Suggestion schema and verification rule
+- **What I asked:** TODO
+- **How it helped:** TODO
+- **What I verified independently:** TODO
+- **Outcome:** TODO
+ 
+### Task 3: TODO, e.g. `/api/stats` aggregation pipeline
+- **What I asked:** TODO
+- **How it helped:** TODO
+- **What I verified independently:** TODO
+- **Outcome:** TODO
+ 
+### Task 4: TODO, e.g. debugging a real bug
+- **What I asked:** TODO
+- **How it helped:** TODO
+- **What I verified independently:** TODO
+- **Outcome:** TODO
+ 
+### Task 5: TODO, e.g. writing Supertest tests
+- **What I asked:** TODO
+- **How it helped:** TODO
+- **What I verified independently:** TODO
+- **Outcome:** TODO
+ 
+---
+ 
+## Testing
+ 
+Run with `cd server && npm test`. Tests use an in-memory MongoDB, so no database setup is needed.
+ 
+| Test | Expected |
+|---|---|
+| Register, then login | 201 / 200 with token |
+| Login with wrong password | 401 |
+| Create suggestion without token | 401 |
+| Accept without verification | 400 |
+| Read another user's suggestion | 404 |
+| Flag a rejected suggestion as bug | 409 |
+| Stats on seeded data | Correct acceptance and bug rates |
+ 
+TODO: test count and result, e.g. "14 tests, all passing"
+ 
+### Bugs found and fixed
+- TODO
+ 
+## Known limitations
+ 
+- Suggestions are logged manually; there is no IDE plugin or automatic capture
+- Projects are single-user; there are no teams or shared projects
+- No automatic diff capture; line counts are entered by hand
+- Time saved is not measured
+- No CSV export
+- TODO
+ 
+## Future work
+ 
+- VS Code extension to log suggestions in one click
+- Team workspaces with shared stats
+- Automatic diff capture from Git commits
+- CSV export
+ 
+---
+ 
+## Credits
+ 
+The UI design system (layout, panels, tags, chart styling) is reused from my own earlier project and adapted for this app. All application code was written for this assessment.
+ 
+**Author:** Suraj Vishwanath · [surajv5.in](https://surajv5.in) · [GitHub](https://github.com/svlord5)
+ 
