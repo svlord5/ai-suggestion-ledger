@@ -69,6 +69,16 @@ describe("POST /api/auth/login", () => {
     expect(unknownEmail.status).toBe(401);
     expect(wrongPassword.body).toEqual(unknownEmail.body);
   });
+
+  test('rejects a MongoDB operator as the email ({"$ne": ""}) with 400', async () => {
+    // A real user exists, so if the operator reached findOne it would match them.
+    await registerUser({ email: "victim@example.com", password: "password123" });
+    const res = await api().post("/api/auth/login").send({ email: { $ne: "" }, password: "password123" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.fields.email).toBeDefined();
+    expect(res.body.token).toBeUndefined();
+  });
 });
 
 describe("GET /api/auth/me", () => {
@@ -93,5 +103,25 @@ describe("GET /api/auth/me", () => {
     const res = await req;
 
     expect(res.status).toBe(401);
+  });
+
+  test("returns 401 for an HS512 token signed with the right secret for a real user", async () => {
+    // The user exists and the secret is right, so only the HS256 pin in verifyToken can reject this.
+    // (jsonwebtoken accepts HS256/384/512 by default for a string secret.)
+    const { user } = await registerUser();
+    const token = jwt.sign({ sub: user._id }, process.env.JWT_SECRET, { algorithm: "HS512", expiresIn: "1h" });
+    const res = await api().get("/api/auth/me").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("INVALID_TOKEN");
+  });
+
+  test("returns 401 for a valid token whose user was deleted", async () => {
+    const { auth, user } = await registerUser();
+    await User.deleteOne({ _id: user._id });
+    const res = await api().get("/api/auth/me").set("Authorization", auth);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("INVALID_TOKEN");
   });
 });

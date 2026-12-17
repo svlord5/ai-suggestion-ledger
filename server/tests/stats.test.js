@@ -17,7 +17,7 @@ describe("rate helpers (no database)", () => {
 
   test("fillWeeks inserts empty weeks between active ones", () => {
     const week = 7 * 24 * 60 * 60 * 1000;
-    const start = Date.UTC(2026, 10, 30, 18, 30); // Monday 00:00 in Asia/Kolkata
+    const start = Date.UTC(2026, 10, 29, 18, 30); // Monday 30 Nov 2026, 00:00 in Asia/Kolkata
     const rows = [
       { _id: new Date(start), count: 2, accepted: 1, edited: 1, rejected: 0 },
       { _id: new Date(start + 2 * week), count: 1, accepted: 0, edited: 0, rejected: 1 },
