@@ -178,6 +178,9 @@ Seeded with `npm run seed` and signed in as the demo account.
 |---|---|
 | ![Suggestion detail](docs/screenshots/detail.png) | ![Flag as bug](docs/screenshots/flag-bug.png) |
 
+**Log a suggestion:** tool, task, decision, how it was verified, and lines suggested and kept.
+![Log a suggestion](docs/screenshots/log.png)
+
 | Sign in, with the demo account | Validation errors |
 |---|---|
 | ![Sign in](docs/screenshots/login.png) | ![Sign-in validation](docs/screenshots/login-errors.png) |
