@@ -1,10 +1,18 @@
-import { useState, type FormEvent } from "react"
+import { ChevronRightIcon } from "lucide-react"
+import { useRef, useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/context/auth"
 import type { ApiError } from "@/lib/api"
+
+/** Seeded demo login (`npm run seed` in server/). VITE_SHOW_DEMO=false hides the section. */
+const DEMO = {
+  show: import.meta.env.VITE_SHOW_DEMO !== "false",
+  email: import.meta.env.VITE_DEMO_EMAIL || "demo@example.com",
+  password: import.meta.env.VITE_DEMO_PASSWORD || "demo-password-123",
+}
 
 /** Sign in and create account on one page, switched by a link. */
 export function AuthPage() {
@@ -42,9 +50,26 @@ export function AuthPage() {
     setError("")
   }
 
+  const submitButton = useRef<HTMLButtonElement>(null)
+
+  /** Fills the form only; the user still clicks Sign in, which gets focus so Enter works. */
+  function fillDemoAccount() {
+    setEmail(DEMO.email)
+    setPassword(DEMO.password)
+    setErrors((prev) => {
+      const next = { ...prev }
+      delete next.email
+      delete next.password
+      return next
+    })
+    setError("")
+    submitButton.current?.focus()
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm">
+      {/* relative: the demo section hangs below this block without adding to its height, so the card never shifts */}
+      <div className="relative w-full max-w-sm">
         <div className="mb-8 flex items-center gap-2.5">
           <span className="flex size-8 items-center justify-center rounded bg-primary font-mono text-xs font-medium text-primary-foreground">ASL</span>
           <div className="leading-tight">
@@ -70,7 +95,7 @@ export function AuthPage() {
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 
-          <Button type="submit" className="h-9 w-full" disabled={busy}>
+          <Button ref={submitButton} type="submit" className="h-9 w-full" disabled={busy}>
             {busy ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
           </Button>
         </form>
@@ -81,8 +106,40 @@ export function AuthPage() {
             {isRegister ? "Sign in" : "Create an account"}
           </button>
         </p>
+
+        {DEMO.show && !isRegister && (
+          <div className="absolute inset-x-0 top-full mt-4">
+            <DemoAccount onUse={fillDemoAccount} />
+          </div>
+        )}
       </div>
     </div>
+  )
+}
+
+/** Collapsed by default; native <details> gives keyboard toggling (Enter/Space) for free. Sits outside the form, so nothing in it can submit. */
+function DemoAccount({ onUse }: { onUse: () => void }) {
+  return (
+    <details className="group rounded border bg-card text-xs text-muted-foreground">
+      <summary className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded px-3 outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon aria-hidden className="size-3.5 transition-transform group-open:rotate-90" />
+        Demo account
+      </summary>
+      <div className="space-y-3 border-t px-3 py-3">
+        <dl className="grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-1.5">
+          <dt>Email</dt>
+          <dd className="font-mono break-all text-foreground">{DEMO.email}</dd>
+          <dt>Password</dt>
+          <dd className="font-mono break-all text-foreground">{DEMO.password}</dd>
+        </dl>
+        <p>
+          Run <code className="font-mono text-foreground">npm run seed</code> in <code className="font-mono text-foreground">server/</code> first.
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={onUse}>
+          Use demo account
+        </Button>
+      </div>
+    </details>
   )
 }
 
