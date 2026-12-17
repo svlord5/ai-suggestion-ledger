@@ -23,8 +23,10 @@ export function WeeklyChart({ weekly }: { weekly: Stats["weekly"] | undefined })
         <ChartContainer config={config} className="h-[220px] w-full px-2 pt-4 pb-2">
           <BarChart data={data} barCategoryGap={6}>
             <CartesianGrid vertical={false} strokeDasharray="2 4" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
-            <YAxis tickLine={false} axisLine={false} width={28} allowDecimals={false} className="font-mono" />
+            {/* recharts 3.8 renders tick labels outside .recharts-cartesian-axis-tick, so ChartContainer's tick rule misses them
+                and they fall back to fill="#666" (unreadable in dark mode). The class goes on the tick <text> itself. */}
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tick={{ className: "fill-muted-foreground" }} />
+            <YAxis tickLine={false} axisLine={false} width={28} allowDecimals={false} className="font-mono" tick={{ className: "fill-muted-foreground" }} />
             <ChartTooltip cursor={{ fillOpacity: 0.06 }} content={<ChartTooltipContent labelFormatter={(l) => `Week of ${l}`} />} />
             <ChartLegend content={<ChartLegendContent />} />
             <Bar dataKey="accepted" stackId="a" fill="var(--color-accepted)" maxBarSize={36} />
