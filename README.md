@@ -54,11 +54,11 @@
  
 ## 4. Architecture
  
-```
-React (Vite)  ──/api──▶  Express  ──▶  Mongoose  ──▶  MongoDB Atlas
-   pages, components       routes → controllers → services
-   api client (JWT)        middleware: auth, validate, error
-```
+![Architecture: React client calls the Express API through /api; middleware, controllers, services and Mongoose models talk to MongoDB; errors return in one JSON shape](docs/screenshots/architecture.png)
+
+<sub>Diagram source: [`docs/architecture.svg`](docs/architecture.svg)</sub>
+
+### Folder structure
  
 ```
 server/
