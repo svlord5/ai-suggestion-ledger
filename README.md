@@ -1,4 +1,6 @@
 # AI Suggestion Ledger
+
+**Live demo:** https://ledger.surajv5.in (demo account: `demo@example.com` / `demo-password-123`)
  
 > Track every AI coding suggestion you get, how you verified it, and whether it later caused a bug, so you know which tools and tasks you can trust AI with.
  
@@ -180,7 +182,7 @@ Steps:
 1. In MongoDB Atlas, under **Network Access**, allow `0.0.0.0/0`. Vercel functions don't have fixed IP addresses.
 2. On Vercel, import the GitHub repo. It picks up the services from `vercel.json`.
 3. Add environment variables: `MONGODB_URI` and `JWT_SECRET` (required), and optionally `JWT_EXPIRES_IN`.
-4. Deploy, then check `https://<your-app>.vercel.app/api/health` returns `{"ok":true}`.
+4. Deploy, then check `https://ledger.surajv5.in/api/health` returns `{"ok":true}`.
 5. To get the demo account, run `npm run seed` locally with `MONGODB_URI` pointing at the same Atlas database.
 
 ---
