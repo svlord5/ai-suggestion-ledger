@@ -26,6 +26,10 @@
  
 ### User workflows
 
+![User flow: sign in, create a project, log a suggestion, decision, saved, find it, open details, flag as bug, dashboard](docs/screenshots/user-flow.png)
+
+<sub>Diagram source: [`docs/user-flow.svg`](docs/user-flow.svg)</sub>
+
 1. **Get started.** Create an account (or use the demo account after seeding), then create a project for the codebase you're working on.
 2. **Log a suggestion.** After an AI tool suggests something, click *Log suggestion*: pick the tool and task type, say whether you accepted, edited or rejected it, tick how you verified it, and enter lines suggested and kept. Accepted or edited code can't be saved without a verification method.
 3. **Flag a bug later.** If kept code turns out to be wrong, open the suggestion from the list and click *Flag as bug*, with a note on what broke. Rejected suggestions can't be flagged, and a flagged one can't be changed to rejected until the flag is removed.
