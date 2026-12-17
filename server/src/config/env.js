@@ -14,7 +14,8 @@ const NODE_ENV = process.env.NODE_ENV || "development";
 export const env = Object.freeze({
   NODE_ENV,
   isProd: NODE_ENV === "production",
-  PORT: Number(process.env.PORT) || 5000,
+  // Not 5000: macOS AirPlay Receiver listens there and answers 403.
+  PORT: Number(process.env.PORT) || 5050,
   MONGODB_URI: process.env.MONGODB_URI,
   JWT_SECRET: process.env.JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "7d",

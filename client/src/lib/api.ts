@@ -159,7 +159,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   } catch {
-    throw new ApiError(0, "NETWORK_ERROR", "Can't reach the server. Is it running on port 5000?")
+    throw new ApiError(0, "NETWORK_ERROR", "Can't reach the server. Is it running on port 5050?")
   }
 
   if (res.status === 204) return undefined as T

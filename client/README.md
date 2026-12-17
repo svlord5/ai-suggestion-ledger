@@ -4,7 +4,7 @@ React 19 + Vite + TypeScript + Tailwind + shadcn/ui. See the root README for the
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173; /api is proxied to the Express server on :5000
+npm run dev        # http://localhost:5173; /api is proxied to the Express server on :5050
 npm run build      # type-checks and writes dist/
 ```
 

@@ -129,7 +129,7 @@ npm install
  
 ```bash
 # terminal 1
-cd server && npm run dev          # http://localhost:5000
+cd server && npm run dev          # http://localhost:5050
  
 # terminal 2
 cd client && npm run dev          # http://localhost:5173
@@ -142,6 +142,10 @@ cd server && npm test
 ```
  
 Demo login (after seeding): `demo@example.com` / `demo-password-123`
+
+> **Why port 5050, not 5000?** On macOS 12 and later, the AirPlay Receiver (Control Center → AirPlay Receiver, process "AirTunes") listens on port 5000. If the API is set to 5000, the client's requests reach AirPlay instead of Express and sign-in fails with `403 Forbidden`. The API therefore runs on **5050**: `curl -i http://127.0.0.1:5050/api/health` should return `{"ok":true}`.
+>
+> If your `server/.env` was copied from an older `.env.example` and still says `PORT=5000`, change it to `PORT=5050`. To use a different port, change both `PORT` in `server/.env` and the `/api` proxy target in `client/vite.config.ts`.
  
 ---
  
