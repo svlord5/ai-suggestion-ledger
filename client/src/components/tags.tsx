@@ -4,13 +4,6 @@ import type { Decision } from "@/lib/api"
 import { DECISION_LABEL } from "@/lib/labels"
 import { cn } from "@/lib/utils"
 
-/** Chart and legend colours for each decision. */
-export const DECISION_HEX: Record<Decision, string> = {
-  ACCEPTED: "#24a148",
-  EDITED: "#f1c21b",
-  REJECTED: "#8d8d8d",
-}
-
 /** Tinted tag: light background, strong text. The label is always shown, so meaning never rests on colour alone. */
 const TAG: Record<Decision, string> = {
   ACCEPTED: "bg-[#defbe6] text-[#0e6027] dark:bg-[#0e6027]/40 dark:text-[#6fdc8c]",

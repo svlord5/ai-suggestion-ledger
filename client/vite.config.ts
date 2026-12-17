@@ -7,6 +7,6 @@ import { defineConfig } from "vite"
 // (Not 5000: macOS AirPlay Receiver listens there. Keep this in step with PORT in server/.env.)
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   server: { proxy: { "/api": "http://127.0.0.1:5050" } },
 })

@@ -133,5 +133,15 @@
     }
   html {
     @apply font-sans;
+    /* Tells the browser which theme native UI (scrollbars, form controls) should use. */
+    color-scheme: light;
+    }
+  html.dark {
+    color-scheme: dark;
+    }
+  /* Thin scrollbars in the theme's border colour, instead of the browser's default white bar. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
     }
 }

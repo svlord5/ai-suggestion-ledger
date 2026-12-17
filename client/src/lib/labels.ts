@@ -33,5 +33,12 @@ export const METHOD_LABEL: Record<VerificationMethod, string> = {
   DOCS: "Checked docs",
 }
 
+/** Chart and legend colours for each decision. */
+export const DECISION_HEX: Record<Decision, string> = {
+  ACCEPTED: "#24a148",
+  EDITED: "#f1c21b",
+  REJECTED: "#8d8d8d",
+}
+
 /** "62.5%", or "—" when the server sent null (nothing to divide by). */
 export const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${v}%`)

@@ -1,10 +1,10 @@
 import { ChevronRightIcon } from "lucide-react"
 import { useRef, useState, type FormEvent } from "react"
 
+import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { useAuth } from "@/context/auth"
+import { useAuth } from "@/hooks/use-auth"
 import type { ApiError } from "@/lib/api"
 
 /** Seeded demo login (`npm run seed` in server/). VITE_SHOW_DEMO=false hides the section. */
@@ -93,7 +93,11 @@ export function AuthPage() {
             <Input id="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
           </FormField>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )}
 
           <Button ref={submitButton} type="submit" className="h-9 w-full" disabled={busy}>
             {busy ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
@@ -140,15 +144,5 @@ function DemoAccount({ onUse }: { onUse: () => void }) {
         </Button>
       </div>
     </details>
-  )
-}
-
-function FormField({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {error ? <p className="text-xs text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-    </div>
   )
 }

@@ -24,6 +24,14 @@
 - **Dashboard:** acceptance, edit and rejection rates; bug rate and share verified by tests, per tool and per task type; weekly trend; recently flagged bugs; scope to one project
 - **Validation and errors:** server-side validation on every write, consistent JSON error responses, clear messages in the UI
  
+### User workflows
+
+1. **Get started.** Create an account (or use the demo account after seeding), then create a project for the codebase you're working on.
+2. **Log a suggestion.** After an AI tool suggests something, click *Log suggestion*: pick the tool and task type, say whether you accepted, edited or rejected it, tick how you verified it, and enter lines suggested and kept. Accepted or edited code can't be saved without a verification method.
+3. **Flag a bug later.** If kept code turns out to be wrong, open the suggestion from the list and click *Flag as bug*, with a note on what broke. Rejected suggestions can't be flagged, and a flagged one can't be changed to rejected until the flag is removed.
+4. **Review and learn.** On the dashboard, compare acceptance, edit and bug rates per tool and per task type, see the weekly trend and the latest bugs, and narrow it to one project.
+5. **Find something.** On *Suggestions*, search by text and filter by project, tool, task, decision or bug status, then page through the results.
+
 ---
  
 ## 3. Tech stack
@@ -35,7 +43,7 @@
 | Database | MongoDB Atlas, Mongoose |
 | Auth | JSON Web Tokens, bcryptjs |
 | Validation | express-validator (requests) + Mongoose `pre("validate")` rules (cross-field) |
-| Testing | Jest, Supertest, mongodb-memory-server |
+| Testing | Server: Jest, Supertest, mongodb-memory-server · Client: Vitest, React Testing Library, jsdom |
 | AI tooling | Code0 VS Code extension |
  
 ---
@@ -57,17 +65,25 @@ server/
     models/             User, Project, Suggestion
     routes/             auth, projects, suggestions, stats
     controllers/
-    services/           stats.service.js (aggregation pipelines)
+    services/           auth, project, suggestion, stats (business rules and aggregation live here)
     middleware/         auth.js, validate.js, error.js
     validators/
   tests/
 client/
   src/
-    lib/api.ts          fetch wrapper, attaches JWT, normalises errors
-    context/            AuthContext
-    components/         Panel, PageHeader, DecisionTag, SuggestionsTable, SuggestionSheet, ...
-    pages/              Dashboard, Suggestions, Projects, Login, Register
+    App.tsx             auth gate and app shell; pages are lazy-loaded
+    lib/
+      api.ts            typed fetch client: attaches the JWT, turns errors into ApiError
+      suggestion-form.ts  form state and rules for the suggestion dialog (plain functions, unit-tested)
+      navigation.ts, labels.ts, time.ts
+    hooks/              useAuth, useLedgerData (fetching, with stale responses ignored)
+    context/            AuthProvider
+    components/         sidebar, panels, tags, form field, suggestion dialog and detail panel; ui/ = shadcn primitives
+    pages/              sign-in, dashboard, suggestions, projects
+    *.test.ts(x)        tests sit next to the code they test
 ```
+
+Controllers only read the request and call a service, so the same rules apply however a route is reached. On the client, components get their data through props or hooks, and the form rules live in plain functions that are tested without rendering anything.
  
 ### Data model
  
@@ -136,7 +152,8 @@ cd client && npm run dev          # http://localhost:5173
 cd server && npm run seed
  
 # tests
-cd server && npm test
+cd server && npm test             # API: 47 tests, in-memory MongoDB
+cd client && npm test             # UI: 56 tests, jsdom
 ```
  
 Demo login (after seeding): `demo@example.com` / `demo-password-123`
@@ -167,7 +184,7 @@ I used Code0 inside VS Code for the whole project, mostly in plan mode: I descri
 
 Where it helped most was reading code I hadn't fully understood yet: my reused UI, and the first version of the backend. Its review found two real bugs that my tests didn't catch, and in both cases it wrote a test that failed before the fix. It was also careful about not claiming success. When it ended up on the wrong branch, it said "No tests found" wasn't a pass and stopped. When one of its own tests passed for the wrong reason, it found that by temporarily removing the code the test was meant to protect.
 
-I also used Claude Code. It generated the first full version of the routes, services, tests and React pages (commits `b7b212c` and `29eb597`). Code0 then planned the structure and built batch 1 (before that), and afterwards ran, reviewed, fixed and extended that code. Everything listed below was done with Code0.
+I also used Claude Code. It generated the first full version of the routes, services, tests and React pages (commits `b7b212c` and `29eb597`). Code0 then planned the structure and built batch 1 (before that), and afterwards ran, reviewed, fixed and extended that code. Claude Code also did the later clean-up (moving auth logic into a service, splitting the largest React files, fixing lint warnings, lazy-loading pages) and wrote the frontend tests. Everything listed below was done with Code0.
 
 ## 9. Code0 tasks
 
@@ -220,9 +237,11 @@ From using it on this project:
 
 ## Testing
 
-Run with `cd server && npm test`. Tests use an in-memory MongoDB, so no database setup is needed.
+**103 tests, all passing:** 47 for the API and 56 for the UI.
 
-**47 tests, all passing** (`tests/auth.test.js`, `tests/suggestions.test.js`, `tests/stats.test.js`).
+### API (`cd server && npm test`)
+
+The tests run against an in-memory MongoDB, so no database setup is needed. Files: `tests/auth.test.js`, `tests/suggestions.test.js`, `tests/stats.test.js`.
 
 | Test | Expected |
 |---|---|
@@ -249,12 +268,27 @@ Run with `cd server && npm test`. Tests use an in-memory MongoDB, so no database
 | Delete a project | Its suggestions are deleted too |
 | Stats with another user's data present | Only the caller's data; bug rate over accepted + edited |
 
+### UI (`cd client && npm test`)
+
+Vitest and React Testing Library in jsdom. The API is stubbed, so no server is needed.
+
+| Area | What's checked |
+|---|---|
+| Form rules (`suggestion-form.test.ts`) | Same rules as the server: verification required when kept, lines kept ≤ suggested, whole numbers only; switching to Rejected sets kept lines to 0 and switching back restores them; request body is trimmed |
+| API client (`api.test.ts`) | Bearer token attached; empty filters left out of the query string; server errors become `ApiError` with field messages; a 401 while signed in signs you out, but not on the sign-in form; network errors; a non-JSON 403 page; 204 responses |
+| Sign-in page | Signs in with what was typed; shows the server's message for wrong credentials and field errors when registering; friendly duplicate-email message; *Use demo account* fills the form without signing in; demo box hidden on Create account |
+| Log suggestion dialog | Won't save accepted code without verification; sends the right body and closes; Rejected locks lines kept at 0; shows server field errors; edit mode starts from the saved values and sends an update; asks for a project first if there are none |
+| Dashboard, list, detail panel | Totals and "—" for rates with nothing to divide by; empty states; opening a flagged bug; pagination and debounced search; flag-as-bug and delete both need a confirm step; a 409 conflict message is shown |
+| Whole app (`App.test.tsx`) | Signed out shows sign-in; signing in loads the dashboard and the sidebar switches pages; a saved token signs you back in and a rejected one is dropped; sign out clears the token |
+
 ### Bugs found and fixed
 - **Paging repeated and skipped rows** when sort values tied → `_id` tie-breaker on every sort.
 - **Simultaneous reject and bug-flag** could store a rejected suggestion as a bug, and the conflict returned 500 → optimistic concurrency, 409 `CONFLICT`.
 - **A test passing for the wrong reason** (HS512 token for a non-existent user) → rewritten to use a real user.
 - **Sign-in "403 Forbidden" on macOS** → AirPlay Receiver owns port 5000; API moved to 5050.
 - **Unreadable chart labels in dark mode** → recharts 3.8 moved the labels; class applied to them directly.
+- **White scrollbars and form controls in dark mode** → the page never told the browser it was dark (`color-scheme`); now it does, with thin themed scrollbars.
+- **Confirm buttons had the same name as the buttons that opened them** ("Delete" twice), which the UI tests caught → renamed to "Yes, delete" and "Save bug flag".
 
 ## Known limitations
 
@@ -268,6 +302,7 @@ Run with `cd server && npm test`. Tests use an in-memory MongoDB, so no database
 - Two people editing the same suggestion at the same moment: the second gets a 409 and must reload, rather than merging
 - The demo login is visible in the client bundle (fine for a demo; don't seed it in production)
 - GitHub reports 4 moderate dependency warnings, which I haven't triaged yet
+- UI tests run in jsdom, not a real browser; layout and visual checks were done by hand
 
 ## Future work
 

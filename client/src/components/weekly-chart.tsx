@@ -1,9 +1,9 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import { Empty, Panel } from "@/components/panel"
-import { DECISION_HEX } from "@/components/tags"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import type { Stats } from "@/lib/api"
+import { DECISION_HEX } from "@/lib/labels"
 import { week } from "@/lib/time"
 
 const config = {

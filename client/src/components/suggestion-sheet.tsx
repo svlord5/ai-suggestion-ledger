@@ -1,5 +1,5 @@
 import { BugIcon, PencilIcon, Trash2Icon } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { BugTag, DecisionTag } from "@/components/tags"
 import { Button } from "@/components/ui/button"
@@ -9,30 +9,31 @@ import { api, ApiError, type Suggestion } from "@/lib/api"
 import { METHOD_LABEL, TASK_LABEL, TOOL_LABEL } from "@/lib/labels"
 import { full } from "@/lib/time"
 
-/** Side panel with everything about one suggestion, plus edit, bug flag and delete. */
-export function SuggestionSheet({
-  suggestion,
-  onClose,
-  onEdit,
-  onChanged,
-  onDeleted,
-}: {
+interface SheetProps {
   suggestion: Suggestion | null
   onClose: () => void
   onEdit: (s: Suggestion) => void
   onChanged: (s: Suggestion) => void
   onDeleted: (id: string) => void
-}) {
+}
+
+/**
+ * Side panel with everything about one suggestion, plus edit, bug flag and delete.
+ * The body is keyed by the suggestion id, so opening another suggestion starts with fresh state.
+ */
+export function SuggestionSheet({ suggestion, onClose, ...actions }: SheetProps) {
+  return (
+    <Sheet open={!!suggestion} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent className="w-full gap-0 sm:max-w-xl">{suggestion && <SheetBody key={suggestion._id} s={suggestion} {...actions} />}</SheetContent>
+    </Sheet>
+  )
+}
+
+function SheetBody({ s, onEdit, onChanged, onDeleted }: Omit<SheetProps, "suggestion" | "onClose"> & { s: Suggestion }) {
   const [mode, setMode] = useState<"view" | "flag" | "delete">("view")
   const [notes, setNotes] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    setMode("view")
-    setNotes("")
-    setError("")
-  }, [suggestion?._id])
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -47,14 +48,10 @@ export function SuggestionSheet({
     }
   }
 
-  const s = suggestion
-  const kept = s && s.decision !== "REJECTED"
+  const kept = s.decision !== "REJECTED"
 
   return (
-    <Sheet open={!!s} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="w-full gap-0 sm:max-w-xl">
-        {s && (
-          <>
+    <>
             <SheetHeader className="border-b">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <DecisionTag decision={s.decision} />
@@ -112,7 +109,7 @@ export function SuggestionSheet({
                       disabled={busy}
                       onClick={() => run(async () => onChanged(await api.setBug(s._id, { causedBug: true, bugNotes: notes.trim() || undefined })))}
                     >
-                      Flag as bug
+                      Save bug flag
                     </Button>
                   </div>
                 </div>
@@ -136,13 +133,17 @@ export function SuggestionSheet({
                         })
                       }
                     >
-                      Delete
+                      Yes, delete
                     </Button>
                   </div>
                 </div>
               )}
 
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && (
+                <p className="text-sm text-destructive" role="alert">
+                  {error}
+                </p>
+              )}
             </div>
 
             <SheetFooter className="flex-row flex-wrap border-t">
@@ -167,10 +168,7 @@ export function SuggestionSheet({
                 <Trash2Icon /> Delete
               </Button>
             </SheetFooter>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+    </>
   )
 }
 

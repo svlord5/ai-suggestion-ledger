@@ -1,11 +1,11 @@
 import { ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useState } from "react"
 
+import { FormField } from "@/components/form-field"
 import { Empty, Panel } from "@/components/panel"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { api, type ApiError, type Project } from "@/lib/api"
@@ -122,21 +122,20 @@ function ProjectForm({ existing, onClose, onSaved }: { existing: Project | null;
         <DialogDescription>Names must be unique among your projects.</DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="pname">Name</Label>
+        <FormField label="Name" id="pname" error={errors.name}>
           <Input id="pname" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-          {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="pdesc">Description</Label>
+        </FormField>
+        <FormField label="Description" id="pdesc" error={errors.description}>
           <Textarea id="pdesc" rows={2} value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="prepo">Repository URL</Label>
+        </FormField>
+        <FormField label="Repository URL" id="prepo" error={errors.repoUrl}>
           <Input id="prepo" value={repoUrl} placeholder="https://github.com/you/repo" onChange={(e) => setRepoUrl(e.target.value)} />
-          {errors.repoUrl && <p className="text-xs text-destructive">{errors.repoUrl}</p>}
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        </FormField>
+        {error && (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        )}
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
@@ -179,7 +178,11 @@ function DeleteProjectDialog({ project, onClose, onDeleted }: { project: Project
             This also deletes its {count} {count === 1 ? "suggestion" : "suggestions"}. It can't be undone.
           </DialogDescription>
         </DialogHeader>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
