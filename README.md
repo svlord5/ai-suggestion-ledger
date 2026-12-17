@@ -168,13 +168,28 @@ Demo login (after seeding): `demo@example.com` / `demo-password-123`
 
 Seeded with `npm run seed` and signed in as the demo account.
 
-| Dashboard | Suggestions |
-|---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Suggestions](docs/screenshots/suggestions.png) |
+**Dashboard:** acceptance, edit and bug rates, weekly trend, recently flagged bugs, and per-tool breakdown.
+![Dashboard](docs/screenshots/dashboard.png)
 
-| Log a suggestion | Suggestion detail |
+**Suggestions:** search and filters (here, Tool = Code0), decision tags and the "Caused bug" tag.
+![Suggestions list](docs/screenshots/suggestions.png)
+
+| Suggestion detail (flagged as a bug) | Flagging a bug |
 |---|---|
-| ![Log a suggestion](docs/screenshots/log.png) | ![Suggestion detail](docs/screenshots/detail.png) |
+| ![Suggestion detail](docs/screenshots/detail.png) | ![Flag as bug](docs/screenshots/flag-bug.png) |
+
+| Sign in, with the demo account | Validation errors |
+|---|---|
+| ![Sign in](docs/screenshots/login.png) | ![Sign-in validation](docs/screenshots/login-errors.png) |
+
+**Projects:** with suggestion counts per project.
+![Projects](docs/screenshots/projects.png)
+
+**Tests:** 47 API tests and 56 UI tests passing.
+
+| Server | Client |
+|---|---|
+| ![Server tests](docs/screenshots/tests-server.png) | ![Client tests](docs/screenshots/tests-client.png) |
 
 ---
 
@@ -223,6 +238,16 @@ I also used Claude Code. It generated the first full version of the routes, serv
 - **Outcome:** commit `bc70799`.
 
 Smaller task: the collapsible "Demo account" box on the sign-in page (commit `39cbe06`). I checked it by hand: collapsed by default, "Use demo account" fills the fields without signing in, hidden on Create account.
+
+### Code0 in use
+
+| Task list and a finished task's report | A plan waiting for approval, with the commands it may run |
+|---|---|
+| ![Code0 tasks](docs/screenshots/code0-tasks.png) | ![Code0 plan](docs/screenshots/code0-plan.png) |
+
+![Code0 port fix report](docs/screenshots/code0-port-fix.png)
+
+The port-5050 fix report (Task 4): what it changed, what it checked (47 of 47 server tests, client build), and the steps it left for me to check by hand.
 
 ### Feedback on Code0
 
