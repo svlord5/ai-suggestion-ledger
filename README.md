@@ -168,6 +168,23 @@ Demo login (after seeding): `demo@example.com` / `demo-password-123`
  
 ---
  
+### Deploying to Vercel
+
+The repo deploys as **one Vercel project** using [Services](https://vercel.com/docs/services) (`vercel.json` at the root):
+
+- `client/` is built with Vite and served as static files
+- `server/` runs as a Vercel Function. Its entry is `server/src/index.js`, which opens the MongoDB connection on the first request and reuses it.
+- `/api/*` goes to the API and everything else to the client, so the app and API share one domain (no CORS setup needed)
+
+Steps:
+1. In MongoDB Atlas, under **Network Access**, allow `0.0.0.0/0`. Vercel functions don't have fixed IP addresses.
+2. On Vercel, import the GitHub repo. It picks up the services from `vercel.json`.
+3. Add environment variables: `MONGODB_URI` and `JWT_SECRET` (required), and optionally `JWT_EXPIRES_IN`.
+4. Deploy, then check `https://<your-app>.vercel.app/api/health` returns `{"ok":true}`.
+5. To get the demo account, run `npm run seed` locally with `MONGODB_URI` pointing at the same Atlas database.
+
+---
+
 ## 7. Screenshots
 
 Seeded with `npm run seed` and signed in as the demo account.
