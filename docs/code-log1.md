@@ -5,7 +5,7 @@
 
 
 
-## What i asked
+## What I asked
 I had a backend (auth, projects, suggestions, bug flag, stats, seed, tests) on `feat/backend-api` that had never been run against a real database. I asked Code0 to:
 
 1. Read `server/src` and `server/tests` and compare them with its earlier batch-2 auth plan.
@@ -42,18 +42,18 @@ The first "Run all" built on Code0's old batch-2 branch, which had been reset to
 
 ## What I verified independently
 
-- TODO: reviewed the plan before approving it, and added the four auth tests and the date fix myself
-- TODO: checked the wrong-branch diagnosis with `git branch` / `git log` before deleting the branch
-- TODO: baseline result, e.g. "X passed, Y failed on the first run", plus the cause of each failure
-- TODO: pagination test before the fix: failed / passed (Code0 warned it might not reproduce on a small dataset)
-- TODO: concurrency test before the fix showed the broken state (rejected + bug), and after the fix the second save got 409
-- TODO: read the final diff for `suggestion.service.js`, `Suggestion.js` and `error.js`
-- TODO: final `npm test` result: N tests, all passing
+- Reviewed the plan before approving it, and asked for the four auth tests and the date fix to be added to it
+- Checked the wrong-branch diagnosis in git (`git branch`, `git log`) before deleting the stale branch
+- Baseline: the first real run passed 39 of 39, so there were no failures to fix
+- The pagination test failed before the fix (7 items returned, only 4 unique) and passed after
+- The concurrency test showed the broken state before the fix (a rejected suggestion saved as a bug, returned as a 500) and a 409 after
+- Code0 found that its first HS512 test passed for the wrong reason, by temporarily removing the HS256 pin; it rewrote the test so it fails without the pin
+- Ran `npm test` on my own machine after merging: 47 of 47 passing
 
 ## Outcome
 
-- TODO: final test count and result
+- 47 tests, all passing
 - Paging is stable when sort values tie
 - Simultaneous edits can no longer break the "rejected can't cause a bug" rule; the losing request gets a 409
 - Auth tests now cover algorithm pinning, deleted users, operator injection and password hashing
-- Commits: TODO (hashes)
+- Commits: `1e917fd`, `d63abd0`, `96b5da5`, `2291cae`, `d8be6b2`

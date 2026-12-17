@@ -2,8 +2,6 @@
  
 > Track every AI coding suggestion you get, how you verified it, and whether it later caused a bug, so you know which tools and tasks you can trust AI with.
  
-<!-- Live demo / video link: TODO -->
- 
 ---
  
 ## 1. Project description
@@ -149,73 +147,92 @@ Demo login (after seeding): `demo@example.com` / `demo-password-123`
  
 ---
  
-## 7. Screenshots / demo
- 
-TODO: add screenshots under `docs/screenshots/`
- 
+## 7. Screenshots
+
+Seeded with `npm run seed` and signed in as the demo account.
+
 | Dashboard | Suggestions |
 |---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Suggestions](docs/screenshots/suggestions.png) |
- 
-| Log suggestion | Suggestion detail |
+
+| Log a suggestion | Suggestion detail |
 |---|---|
-| ![Log](docs/screenshots/log.png) | ![Detail](docs/screenshots/detail.png) |
- 
-Demo video: TODO
- 
+| ![Log a suggestion](docs/screenshots/log.png) | ![Suggestion detail](docs/screenshots/detail.png) |
+
 ---
- 
+
 ## 8. AI development experience (Code0)
- 
-TODO: 1–2 short paragraphs, in your own words. How you used Code0 across the project, where it was most useful, where it was wrong, and how you checked its output before keeping it.
- 
-I also logged my own Code0 suggestions in this app while building it. The dashboard screenshot above shows real data from building this project.
- 
+
+I used Code0 inside VS Code for the whole project, mostly in plan mode: I describe the task, it reads the repo and writes a plan, I review and approve it, and only then does it change code and run the checks it listed. That review step was the most useful part for me. Several times I changed its plan before approving it, for example adding missing tools to its enum, choosing the 409 behaviour, cutting date filters from the stats endpoint, and asking for extra auth tests.
+
+Where it helped most was reading code I hadn't fully understood yet: my reused UI, and the first version of the backend. Its review found two real bugs that my tests didn't catch, and in both cases it wrote a test that failed before the fix. It was also careful about not claiming success. When it ended up on the wrong branch, it said "No tests found" wasn't a pass and stopped. When one of its own tests passed for the wrong reason, it found that by temporarily removing the code the test was meant to protect.
+
+I also used Claude Code. It generated the first full version of the routes, services, tests and React pages (commits `b7b212c` and `29eb597`). Code0 then planned the structure and built batch 1 (before that), and afterwards ran, reviewed, fixed and extended that code. Everything listed below was done with Code0.
+
 ## 9. Code0 tasks
- 
-Fill in each task while you do it, not at the end.
- 
-### Task 1: TODO, e.g. planning the architecture and API routes
-- **What I asked:** TODO
-- **How it helped:** TODO
-- **What I verified independently:** TODO
-- **Outcome:** TODO
- 
-### Task 2: TODO, e.g. Suggestion schema and verification rule
-- **What I asked:** TODO
-- **How it helped:** TODO
-- **What I verified independently:** TODO
-- **Outcome:** TODO
- 
-### Task 3: TODO, e.g. `/api/stats` aggregation pipeline
-- **What I asked:** TODO
-- **How it helped:** TODO
-- **What I verified independently:** TODO
-- **Outcome:** TODO
- 
-### Task 4: TODO, e.g. debugging a real bug
-- **What I asked:** TODO
-- **How it helped:** TODO
-- **What I verified independently:** TODO
-- **Outcome:** TODO
- 
-### Task 5: TODO, e.g. writing Supertest tests
-- **What I asked:** TODO
-- **How it helped:** TODO
-- **What I verified independently:** TODO
-- **Outcome:** TODO
- 
+
+### Task 1: Planning the architecture from my reused UI
+- **What I asked:** analyse the existing React client I was reusing (from an earlier project of mine), tell me which components fit a dashboard, a table with a detail panel and a create dialog, and propose the server structure, Mongoose schemas, API routes and edge cases.
+- **How it helped:** it mapped each old component to a screen in this app and pointed out problems in the reused code: an error parser written for a different backend's error format, and a time helper that would label UTC times as IST. It also proposed the schema with cross-field validation and a list of edge cases (partial PATCH skipping validation, string owner ids returning empty stats, operator injection in query strings).
+- **What I verified myself:** checked its file and line references in the client code; added `CLAUDE_CODE` and `ANTIGRAVITY` to its tool enum; decided that rejecting a flagged suggestion should return 409; cut stats date filters to keep the scope realistic.
+- **Outcome:** the folder structure, schemas and business rules this app uses. Full answer in [`docs/code0-log.md`](docs/code0-log.md).
+
+### Task 2: Server setup, error handling and models (batch 1)
+- **What I asked:** build only the base: config with fail-fast env checks, one JSON error format, the Express app, and the User, Project and Suggestion models with the cross-field rules. No routes yet.
+- **How it helped:** it built the batch and checked 22 model rule cases (verification required, lines kept ≤ suggested, rejected keeps 0 lines, bug flag only on kept suggestions, and so on) plus the error handler's responses. It adapted to the newer library versions it installed (Mongoose 9 hooks without `next`, dotenv 18's banner).
+- **What I verified myself:** connected it to my MongoDB Atlas cluster and saw it start; read the models and error handler; checked that `server/.env` wasn't committed.
+- **Outcome:** commit `b8c70e0`, the base the rest of the app is built on.
+
+### Task 3: Running the tests and reviewing the services
+- **What I asked:** run the existing test suite for the first time, explain any failure before fixing it, and review the suggestion and stats services for bugs the tests miss. After seeing its plan I also asked for four more auth tests and a fix to a wrong date in a test.
+- **How it helped:** the first run passed 39 of 39. The review then found two real bugs:
+  - **Paging repeated and skipped rows** when sort values tied. Its new test returned 7 items but only 4 unique ones before the fix. Fixed by adding `_id` as a tie-breaker to every sort.
+  - **A simultaneous "reject" and "flag as bug" could save a rejected suggestion as a bug**, breaking the app's main rule, and the conflict came back as a 500. Fixed with Mongoose's optimistic concurrency and a 409 response.
+
+  For the auth tests, it noticed that its first HS512 token test passed for the wrong reason (the token pointed to a user that didn't exist). It found this by temporarily removing the HS256 pin, then rewrote the test so it only passes because the algorithm is pinned.
+- **What I verified myself:** reviewed and extended the plan before approving it; confirmed in git that it had first run on an old branch (only batch 1, so "No tests found") before switching it to the right one; ran `npm test` on my machine: 47 of 47 passing.
+- **Outcome:** commits `1e917fd` to `d8be6b2`. More detail in [`docs/code-log1.md`](docs/code-log1.md).
+
+### Task 4: Debugging a "403 Forbidden" on sign-in
+- **What I asked:** sign-in showed "403 Forbidden", which didn't match my API's JSON error format. I asked it to move the API off port 5000 and document why.
+- **How it helped:** the cause was macOS's AirPlay Receiver, which listens on port 5000 and answered the requests instead of Express. It found every place where 5000 meant the API port (server default, `.env.example`, Vite proxy, the client's network error message, both READMEs) and left alone the two 5000s that weren't ports.
+- **What I verified myself:** updated my own `server/.env` (it doesn't touch that file), restarted both servers and signed in with the demo account.
+- **Outcome:** the API runs on 5050, and the README explains the conflict (commit `93ca480`).
+
+### Task 5: Chart labels unreadable in dark mode
+- **What I asked:** make the weekly chart's axis labels readable in dark mode.
+- **How it helped:** instead of just changing a colour, it found the root cause: in recharts 3.8 the tick labels moved into a different SVG group, so the existing CSS rule no longer matched them and they fell back to a fixed grey. It put the theme class on the labels directly.
+- **What I verified myself:** checked the chart in dark and light mode.
+- **Outcome:** commit `bc70799`.
+
+Smaller task: the collapsible "Demo account" box on the sign-in page (commit `39cbe06`). I checked it by hand: collapsed by default, "Use demo account" fills the fields without signing in, hidden on Create account.
+
+### Feedback on Code0
+
+From using it on this project:
+
+- **Good:** plan first, with an approval step and the exact commands it's allowed to run. Reports that separate what it checked from what I still need to check. It never treated "No tests found" as a pass.
+- **"Run all" used the wrong branch.** A plan targeting `feat/backend-api` was built on an old branch from a cancelled plan, which had been reset to `master`. It noticed and stopped, but it should have used the branch the plan named.
+- **Cancelled work comes back.** I couldn't find a way to close the old, already-approved plan in the panel, and it reappeared after later tasks.
+- **Stale branch name.** The chat header kept showing the old branch after the plan changed, and later tasks kept being built on that branch name.
+
 ---
- 
+
 ## Testing
- 
+
 Run with `cd server && npm test`. Tests use an in-memory MongoDB, so no database setup is needed.
- 
+
+**47 tests, all passing** (`tests/auth.test.js`, `tests/suggestions.test.js`, `tests/stats.test.js`).
+
 | Test | Expected |
 |---|---|
 | Register, then login | 201 / 200 with token |
 | Login with wrong password vs unknown email | Same 401 body (no account enumeration) |
+| `{"$ne": ""}` as the login email | 400, no token |
+| Stored password | A bcrypt hash, never the password |
 | `/me` with no, malformed, wrong-secret, expired or `alg: none` token | 401 |
+| HS512 token signed with the right secret | 401 (algorithm pinned to HS256) |
+| Valid token for a deleted user | 401 |
 | Duplicate email (any case) | 409 |
 | Create suggestion without token | 401 |
 | Accept without verification | 400 |
@@ -227,37 +244,42 @@ Run with `cd server && npm test`. Tests use an in-memory MongoDB, so no database
 | `?tool[$ne]=x` | Ignored, never reaches MongoDB as an operator |
 | Flag a rejected suggestion / reject a flagged one | 409 |
 | Flag twice / unflag | Keeps first flag time / clears notes and date |
+| Two stale saves of the same suggestion | Second one gets 409 `CONFLICT` |
+| Paging with tied sort values | Every row exactly once |
 | Delete a project | Its suggestions are deleted too |
 | Stats with another user's data present | Only the caller's data; bug rate over accepted + edited |
- 
-TODO: test count and result, e.g. "14 tests, all passing"
- 
+
 ### Bugs found and fixed
-- TODO
- 
+- **Paging repeated and skipped rows** when sort values tied → `_id` tie-breaker on every sort.
+- **Simultaneous reject and bug-flag** could store a rejected suggestion as a bug, and the conflict returned 500 → optimistic concurrency, 409 `CONFLICT`.
+- **A test passing for the wrong reason** (HS512 token for a non-existent user) → rewritten to use a real user.
+- **Sign-in "403 Forbidden" on macOS** → AirPlay Receiver owns port 5000; API moved to 5050.
+- **Unreadable chart labels in dark mode** → recharts 3.8 moved the labels; class applied to them directly.
+
 ## Known limitations
- 
+
 - Suggestions are logged manually; there is no IDE plugin or automatic capture
 - Projects are single-user; there are no teams or shared projects
-- No automatic diff capture; line counts are entered by hand
+- Line counts are entered by hand; there is no automatic diff capture
 - Time saved is not measured
 - No CSV export
-- TODO
- 
+- The weekly chart ends at the last week with activity, not the current week
+- Stats weeks are fixed to the Asia/Kolkata timezone
+- Two people editing the same suggestion at the same moment: the second gets a 409 and must reload, rather than merging
+- The demo login is visible in the client bundle (fine for a demo; don't seed it in production)
+- GitHub reports 4 moderate dependency warnings, which I haven't triaged yet
+
 ## Future work
- 
+
 - VS Code extension to log suggestions in one click
 - Team workspaces with shared stats
 - Automatic diff capture from Git commits
 - CSV export
- 
----
- 
-## Credits
- 
-The UI design system (layout, panels, tags, chart styling) is reused from my own earlier project and adapted for this app. All application code was written for this assessment.
 
-Besides Code0, I also used Claude Code during development. The Code0 section above lists only the tasks done with Code0.
- 
+---
+
+## Credits
+
+The UI design system (layout, panels, tags, chart styling) is reused from my own earlier project and adapted for this app. All application code was written for this assessment, with Code0 and Claude Code as described above.
+
 **Author:** Suraj Vishwanath · [surajv5.in](https://surajv5.in) · [GitHub](https://github.com/svlord5)
- 
