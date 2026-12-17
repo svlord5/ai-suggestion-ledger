@@ -1,5 +1,7 @@
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
+import { User } from "../src/models/User.js";
 import { api, clearDb, registerUser, startDb, stopDb } from "./helpers.js";
 
 beforeAll(startDb);
@@ -37,6 +39,15 @@ describe("POST /api/auth/register", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.fields.password).toMatch(/72/);
+  });
+
+  test("stores a bcrypt hash, never the password itself", async () => {
+    const { user } = await registerUser({ email: "hash@example.com", password: "password123" });
+    const stored = await User.findById(user._id).select("+passwordHash");
+
+    expect(stored.passwordHash).not.toBe("password123");
+    expect(stored.passwordHash).toMatch(/^\$2[aby]\$\d{2}\$/);
+    expect(await bcrypt.compare("password123", stored.passwordHash)).toBe(true);
   });
 });
 

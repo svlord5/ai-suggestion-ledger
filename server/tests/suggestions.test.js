@@ -1,3 +1,7 @@
+import mongoose from "mongoose";
+
+import { errorHandler } from "../src/middleware/error.js";
+import { Suggestion } from "../src/models/Suggestion.js";
 import { api, clearDb, createProject, registerUser, startDb, stopDb, suggestionBody } from "./helpers.js";
 
 beforeAll(startDb);
@@ -220,6 +224,44 @@ describe("bug flag", () => {
     const res = await flag(auth, created.body._id, { causedBug: "true" });
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe("concurrent edits", () => {
+  // Two requests (e.g. two tabs) each load the same ACCEPTED suggestion, check the rules against
+  // their own copy, then save only their own fields. Without a version check the result is
+  // REJECTED + causedBug, which the rules forbid.
+  test("a stale bug flag cannot land on a suggestion another request just rejected", async () => {
+    const { auth, project } = await setup();
+    const created = await post(auth, suggestionBody(project._id));
+
+    const rejecting = await Suggestion.findById(created.body._id);
+    const flagging = await Suggestion.findById(created.body._id);
+
+    rejecting.set({ decision: "REJECTED", linesKept: 0 });
+    await rejecting.save();
+
+    flagging.causedBug = true;
+    await expect(flagging.save()).rejects.toBeInstanceOf(mongoose.Error.VersionError);
+
+    const stored = await Suggestion.findById(created.body._id).lean();
+    expect(stored.decision).toBe("REJECTED");
+    expect(stored.causedBug).toBe(false);
+  });
+
+  test("a version conflict is a 409 CONFLICT in the standard error shape", async () => {
+    const { auth, project } = await setup();
+    const created = await post(auth, suggestionBody(project._id));
+    const doc = await Suggestion.findById(created.body._id);
+
+    let status;
+    let body;
+    const res = { status: (s) => ((status = s), res), json: (b) => ((body = b), res) };
+    errorHandler(new mongoose.Error.VersionError(doc, 0, ["causedBug"]), {}, res, () => {});
+
+    expect(status).toBe(409);
+    expect(body.error.code).toBe("CONFLICT");
+    expect(body.error.message).toMatch(/reload/i);
   });
 });
 

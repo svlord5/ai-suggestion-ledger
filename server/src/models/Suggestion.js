@@ -43,7 +43,13 @@ const suggestionSchema = new mongoose.Schema(
     bugNotes: { type: String, trim: true, maxlength: 2_000 },
     bugFlaggedAt: { type: Date, default: null },
   },
-  { timestamps: true, toJSON: { versionKey: false } },
+  {
+    timestamps: true,
+    toJSON: { versionKey: false },
+    // save() matches on __v and bumps it, so a second request saving a stale copy gets a VersionError
+    // instead of writing fields that break the cross-field rules together (e.g. REJECTED + causedBug).
+    optimisticConcurrency: true,
+  },
 );
 
 /**

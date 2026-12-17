@@ -28,6 +28,11 @@ export function errorHandler(err, req, res, next) {
     return send(res, 400, "VALIDATION_ERROR", "Some fields are invalid", fields);
   }
 
+  // optimisticConcurrency: someone else saved this document after we loaded it.
+  if (err instanceof mongoose.Error.VersionError) {
+    return send(res, 409, "CONFLICT", "This suggestion was changed by another request. Reload and try again.");
+  }
+
   if (err instanceof mongoose.Error.CastError) {
     return send(res, 404, "NOT_FOUND", "Not found");
   }
