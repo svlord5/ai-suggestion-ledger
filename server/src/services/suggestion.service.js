@@ -5,12 +5,14 @@ import { getOwnedProject } from "./project.service.js";
 /** Fields a client may set directly. Owner and the bug fields are deliberately absent. */
 const EDITABLE = ["project", "tool", "taskType", "title", "prompt", "summary", "filePath", "decision", "linesSuggested", "linesKept"];
 
+// _id breaks ties: MongoDB doesn't order equal values consistently between skip/limit pages,
+// so without it a page can repeat rows from the previous page and skip others.
 const SORT_FIELDS = {
-  "-createdAt": { createdAt: -1 },
-  createdAt: { createdAt: 1 },
-  title: { title: 1 },
-  "-title": { title: -1 },
-  "-linesSuggested": { linesSuggested: -1 },
+  "-createdAt": { createdAt: -1, _id: -1 },
+  createdAt: { createdAt: 1, _id: 1 },
+  title: { title: 1, _id: 1 },
+  "-title": { title: -1, _id: -1 },
+  "-linesSuggested": { linesSuggested: -1, _id: -1 },
 };
 
 export async function listSuggestions(ownerId, query) {

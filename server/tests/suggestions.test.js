@@ -107,6 +107,27 @@ describe("reading, filtering and ownership", () => {
     expect(search.body.items.map((s) => s.title)).toEqual(["Pagination helper"]);
   });
 
+  test.each(["title", "-linesSuggested"])("paging by %s returns every row exactly once when sort values tie", async (sort) => {
+    const { auth, project } = await setup();
+    const created = [];
+    for (let i = 0; i < 7; i++) {
+      const res = await post(auth, suggestionBody(project._id, { title: "Same title", linesSuggested: 20, linesKept: 20 }));
+      created.push(res.body._id);
+    }
+
+    const seen = [];
+    for (let page = 1; page <= 4; page++) {
+      const res = await api().get(`/api/suggestions?sort=${sort}&limit=2&page=${page}`).set("Authorization", auth);
+      expect(res.status).toBe(200);
+      seen.push(...res.body.items.map((s) => s._id));
+    }
+
+    // No row repeated on a later page, none skipped.
+    expect(seen).toHaveLength(7);
+    expect(new Set(seen).size).toBe(7);
+    expect([...seen].sort()).toEqual([...created].sort());
+  });
+
   test("rejects operator injection and unknown filter values", async () => {
     const { auth } = await setup();
     const injected = await api().get("/api/suggestions?tool[$ne]=x").set("Authorization", auth);
